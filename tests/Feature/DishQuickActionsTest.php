@@ -156,12 +156,16 @@ it('changes the photo of a product from the list and keeps the old one', functio
     Storage::fake('public');
     $old = DishPhoto::factory()->create(['dish_id' => $this->dish->id, 'display_order' => 1]);
 
-    Livewire\Livewire::actingAs($this->dono)->test('pages::panel.dishes')
+    $component = Livewire\Livewire::actingAs($this->dono)->test('pages::panel.dishes')
         ->call('openPhoto', $this->dish->id)
         ->assertSet('showPhoto', true)
         ->set('photoUpload', UploadedFile::fake()->image('nova.jpg'))
         ->assertHasNoErrors()
-        ->assertSet('showPhoto', false);
+        ->assertSet('showPhoto', true);
+
+    expect($this->dish->photos()->count())->toBe(1);
+
+    $component->call('savePhoto')->assertHasNoErrors()->assertSet('showPhoto', false);
 
     $photos = $this->dish->photos()->orderBy('display_order')->get();
     expect($photos)->toHaveCount(2)
@@ -180,4 +184,17 @@ it('rejects a non-image and a photo of another store', function () {
 
     $other = Dish::factory()->create();
     Livewire\Livewire::actingAs($this->dono)->test('pages::panel.dishes')->call('openPhoto', $other->id)->assertStatus(404);
+});
+
+it('does not save the photo before the Salvar button and cancel discards it', function () {
+    Storage::fake('public');
+
+    Livewire\Livewire::actingAs($this->dono)->test('pages::panel.dishes')
+        ->call('openPhoto', $this->dish->id)
+        ->call('savePhoto')->assertHasErrors('photoUpload')
+        ->set('photoUpload', UploadedFile::fake()->image('nova.jpg'))
+        ->assertSeeHtml('data-photo-preview')
+        ->call('cancelPhoto')->assertSet('showPhoto', false)->assertSet('photoUpload', null);
+
+    expect($this->dish->photos()->count())->toBe(0);
 });
