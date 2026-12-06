@@ -16,6 +16,8 @@ use App\Models\User;
 use App\Models\Video;
 use App\Models\VideoStatus;
 use App\Support\Money;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
@@ -148,4 +150,34 @@ it('never acts on a product of another store', function () {
     }
 
     expect(Dish::query()->whereKey($foreign->id)->exists())->toBeTrue();
+});
+
+it('changes the photo of a product from the list and keeps the old one', function () {
+    Storage::fake('public');
+    $old = DishPhoto::factory()->create(['dish_id' => $this->dish->id, 'display_order' => 1]);
+
+    Livewire\Livewire::actingAs($this->dono)->test('pages::panel.dishes')
+        ->call('openPhoto', $this->dish->id)
+        ->assertSet('showPhoto', true)
+        ->set('photoUpload', UploadedFile::fake()->image('nova.jpg'))
+        ->assertHasNoErrors()
+        ->assertSet('showPhoto', false);
+
+    $photos = $this->dish->photos()->orderBy('display_order')->get();
+    expect($photos)->toHaveCount(2)
+        ->and($photos->first()->id)->not->toBe($old->id)
+        ->and($old->fresh())->not->toBeNull();
+    Storage::disk('public')->assertExists($photos->first()->file_path);
+});
+
+it('rejects a non-image and a photo of another store', function () {
+    Storage::fake('public');
+
+    Livewire\Livewire::actingAs($this->dono)->test('pages::panel.dishes')
+        ->call('openPhoto', $this->dish->id)
+        ->set('photoUpload', UploadedFile::fake()->create('a.pdf', 10, 'application/pdf'))
+        ->assertHasErrors('photoUpload');
+
+    $other = Dish::factory()->create();
+    Livewire\Livewire::actingAs($this->dono)->test('pages::panel.dishes')->call('openPhoto', $other->id)->assertStatus(404);
 });

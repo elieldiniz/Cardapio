@@ -2,6 +2,7 @@
 
 use App\Actions\Menu\DeleteDish;
 use App\Actions\Menu\DuplicateDish;
+use App\Actions\Menu\ReplaceDishPhoto;
 use App\Actions\Menu\SavePromoBanner;
 use App\Actions\Menu\SetDishFlag;
 use App\Actions\Menu\UpdateDishPrice;
@@ -11,6 +12,7 @@ use App\Support\Money;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Computed;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\Url;
 use Livewire\WithFileUploads;
 use Livewire\Attributes\Layout;
@@ -35,6 +37,14 @@ new #[Layout('layouts::panel')] #[Title('Produtos')] class extends Component
     public $bannerImage = null;
 
     public bool $bannerRemoveImage = false;
+
+    // Photo of a product, changed from the list: a window with a drop area.
+    public bool $showPhoto = false;
+
+    #[Locked]
+    public ?int $photoDishId = null;
+
+    public $photoUpload = null;
 
     /**
      * Inline-editable prices, keyed by dish id (US-2.3).
@@ -135,6 +145,39 @@ new #[Layout('layouts::panel')] #[Title('Produtos')] class extends Component
         unset($this->dishes, $this->visibleDishes, $this->counts);
 
         $this->dispatch('toast', message: "Preço de {$dish->name} atualizado.");
+    }
+
+    #[Computed]
+    public function photoDish(): ?Dish
+    {
+        return $this->photoDishId ? $this->dishes->firstWhere('id', $this->photoDishId) : null;
+    }
+
+    public function openPhoto(int $dishId): void
+    {
+        $this->findDish($dishId);
+
+        $this->resetErrorBag('photoUpload');
+        $this->photoUpload = null;
+        $this->photoDishId = $dishId;
+        $this->showPhoto = true;
+    }
+
+    public function updatedPhotoUpload(ReplaceDishPhoto $replacePhoto): void
+    {
+        $this->validate(['photoUpload' => ['image', 'max:8192']], [
+            'photoUpload.image' => 'Envie apenas imagens (JPG, PNG, WEBP).',
+            'photoUpload.max' => 'A foto pode ter no máximo 8 MB.',
+        ]);
+
+        $dish = $this->findDish((int) $this->photoDishId);
+        $replacePhoto->handle($dish, $this->photoUpload);
+
+        $this->reset('photoUpload');
+        $this->showPhoto = false;
+        unset($this->dishes, $this->visibleDishes, $this->photoDish);
+
+        $this->dispatch('toast', message: "Foto de {$dish->name} atualizada.");
     }
 
     #[Computed]
@@ -350,11 +393,14 @@ new #[Layout('layouts::panel')] #[Title('Produtos')] class extends Component
             <ul data-dish-list>
                 @foreach ($this->visibleDishes as $dish)
                     <li wire:key="dish-{{ $dish->id }}" class="flex flex-wrap items-center gap-x-3.5 gap-y-2 border-b border-ink/[0.06] px-4 py-3 last:border-b-0 sm:flex-nowrap sm:px-[18px]">
-                        <div class="size-[52px] shrink-0 overflow-hidden rounded-lg bg-ink/[0.06]">
+                        <button type="button" wire:click="openPhoto({{ $dish->id }})" data-photo-open aria-label="Trocar a foto de {{ $dish->name }}" class="group relative size-[52px] shrink-0 overflow-hidden rounded-lg bg-ink/[0.06] transition hover:ring-2 hover:ring-accent">
                             @if ($photo = $dish->photos->first())
                                 <img src="{{ Storage::disk('public')->url($photo->file_path) }}" alt="" class="size-full object-cover" loading="lazy">
+                            @else
+                                <span class="flex size-full items-center justify-center border border-dashed border-ink/25 text-[18px] font-semibold text-ink/40">+</span>
                             @endif
-                        </div>
+                            <span class="absolute inset-0 flex items-center justify-center bg-ink/55 text-[10.5px] font-bold text-white opacity-0 transition group-hover:opacity-100 group-focus-visible:opacity-100">Trocar</span>
+                        </button>
 
                         <div class="flex min-w-0 flex-1 flex-col gap-0.5">
                             <span class="truncate text-[14px] font-semibold text-ink">{{ $dish->name }}</span>
@@ -399,6 +445,45 @@ new #[Layout('layouts::panel')] #[Title('Produtos')] class extends Component
             @endif
         @endif
     </x-ui.card>
+
+    <x-ui.modal wire:model="showPhoto" :title="$this->photoDish ? 'Foto de '.$this->photoDish->name : 'Foto do produto'" max-width="max-w-[460px]" data-photo-modal>
+        @php($current = $this->photoDish?->photos->first())
+        <div
+            x-data="{
+                over: false,
+                busy: false,
+                send(file) {
+                    if (! file) return;
+                    this.busy = true;
+                    $wire.upload('photoUpload', file, () => this.busy = false, () => this.busy = false);
+                },
+            }"
+            class="flex flex-col gap-3"
+        >
+            @if ($current)
+                <div class="flex items-center gap-3 text-[12.5px] text-ink/60">
+                    <img src="{{ Storage::disk('public')->url($current->file_path) }}" alt="" class="size-14 rounded-lg object-cover">
+                    <span>Foto atual. Enviar outra troca esta no cardápio (se o produto tiver vídeo, o vídeo continua aparecendo).</span>
+                </div>
+            @endif
+
+            <label
+                data-photo-drop
+                x-on:dragover.prevent="over = true"
+                x-on:dragleave.prevent="over = false"
+                x-on:drop.prevent="over = false; send($event.dataTransfer.files[0])"
+                class="flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed px-4 py-10 text-center transition"
+                x-bind:class="over ? 'border-accent bg-accent/5' : 'border-ink/20 hover:border-accent'"
+            >
+                <span class="text-[14px] font-semibold text-ink" x-text="busy ? 'Enviando foto…' : (over ? 'Solte a foto aqui' : 'Arraste a foto aqui')"></span>
+                <span class="text-[12.5px] text-ink/55">ou <span class="font-bold text-accent">clique para escolher</span> no computador ou celular</span>
+                <span class="text-[11.5px] text-ink/40">JPG, PNG ou WEBP, até 8 MB</span>
+                <input type="file" accept="image/*" class="sr-only" x-on:change="send($event.target.files[0]); $event.target.value = ''">
+            </label>
+
+            @error('photoUpload') <p class="text-[12px] text-danger">{{ $message }}</p> @enderror
+        </div>
+    </x-ui.modal>
 
     <x-ui.modal wire:model="showBanner" title="Banner de promoção" max-width="max-w-[480px]" data-banner-modal>
         <form wire:submit="saveBanner" class="flex flex-col gap-3.5">
