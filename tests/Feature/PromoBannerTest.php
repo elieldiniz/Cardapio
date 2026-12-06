@@ -80,10 +80,10 @@ it('edits the banner from the product list', function () {
     Livewire::actingAs($this->dono)->test('pages::panel.dishes')
         ->assertSee('Banner de promoção')->assertSee('Criar banner')
         ->call('openBanner')->assertSet('showBanner', true)
-        ->set('bannerTitle', 'Sábado é dia de feijoada!')->set('bannerText', 'Kit com 15%')->set('bannerEnds', '2026-12-01')
+        ->set('bannerTitle', 'Sábado é dia de feijoada!')->set('bannerText', 'Kit com 15%')->set('bannerEnds', '2037-12-01')
         ->call('saveBanner')->assertHasNoErrors()->assertSet('showBanner', false)->assertSee('No ar:')->assertSee('Editar banner');
 
-    expect(PromoBanner::sole())->title->toBe('Sábado é dia de feijoada!')->and(PromoBanner::sole()->ends_on->toDateString())->toBe('2026-12-01');
+    expect(PromoBanner::sole())->title->toBe('Sábado é dia de feijoada!')->and(PromoBanner::sole()->ends_on->toDateString())->toBe('2037-12-01');
 });
 
 it('shows the banner errors in the editor and can remove it', function () {
