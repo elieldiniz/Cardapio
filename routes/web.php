@@ -11,6 +11,7 @@ use App\Http\Controllers\Feed\OrderTrackingController;
 use App\Http\Controllers\Panel\AppearancePreviewController;
 use App\Http\Controllers\Panel\QrCodeController;
 use App\Http\Controllers\Panel\TicketController;
+use App\Http\Controllers\PrintStationController;
 use App\Http\Controllers\PrivacyController;
 use App\Http\Controllers\Webhooks\MuxWebhookController;
 use App\Models\Plan;
@@ -103,6 +104,13 @@ Route::prefix('r/{restaurant:slug}')->name('feed.')->group(function () {
 Route::get('/entregador/{token}', [CourierLinkController::class, 'show'])->middleware('throttle:60,1')->name('courier.show');
 Route::post('/entregador/{token}/{order}/entregue', [CourierLinkController::class, 'deliver'])->middleware('throttle:60,1')->name('courier.deliver');
 
+Route::prefix('estacao/{token}')->name('print-station.')->middleware('throttle:120,1')->group(function () {
+    Route::get('/', [PrintStationController::class, 'show'])->name('show');
+    Route::get('/pedidos', [PrintStationController::class, 'pending'])->name('pending');
+    Route::get('/pedidos/{order}/comanda', [PrintStationController::class, 'ticket'])->name('ticket');
+    Route::post('/pedidos/{order}/impresso', [PrintStationController::class, 'printed'])->name('printed');
+    Route::post('/pedidos/{order}/falhou', [PrintStationController::class, 'failed'])->name('failed');
+});
 Route::get('/p/{token}', [OrderTrackingController::class, 'show'])->middleware('throttle:60,1')->name('order.track');
 Route::get('/p/{token}/status', [OrderTrackingController::class, 'status'])->middleware('throttle:120,1')->name('order.track.status');
 

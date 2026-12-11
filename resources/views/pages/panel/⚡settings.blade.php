@@ -3,6 +3,7 @@
 use App\Actions\Settings\SaveBusinessHours;
 use App\Actions\Settings\SaveDeliveryZones;
 use App\Actions\Settings\SaveOrderSettings;
+use App\Services\Printing\PrintQueue;
 use App\Jobs\FetchCityNeighborhoods;
 use App\Models\City;
 use App\Services\Address\CepLookupFailed;
@@ -56,6 +57,15 @@ new #[Layout('layouts::panel')] #[Title('Configurações')] class extends Compon
     public bool $hours_enabled = false;
 
     public bool $accepts_when_closed = false;
+
+    // Pedidos automáticos: aceite e impressão
+    public bool $auto_accept = false;
+
+    public bool $auto_print = false;
+
+    public int $print_copies = 1;
+
+    public string $print_layout = 'completa';
 
     public string $timezone = 'America/Porto_Velho';
 
@@ -135,6 +145,10 @@ new #[Layout('layouts::panel')] #[Title('Configurações')] class extends Compon
             'accepts_orders' => (bool) $settings->accepts_orders,
             'hours_enabled' => (bool) $settings->hours_enabled,
             'accepts_when_closed' => (bool) $settings->accepts_when_closed,
+            'auto_accept' => (bool) $settings->auto_accept,
+            'auto_print' => (bool) $settings->auto_print,
+            'print_copies' => (int) ($settings->print_copies ?: 1),
+            'print_layout' => $settings->print_layout ?: 'completa',
             'timezone' => $settings->timezone,
             'pizza_pricing_rule' => $settings->pizza_pricing_rule ?? 'maior',
             'delivery_mode' => $settings->delivery_mode,
@@ -207,6 +221,54 @@ new #[Layout('layouts::panel')] #[Title('Configurações')] class extends Compon
         unset($this->testNumberUrl);
 
         $this->dispatch('toast', message: 'Contato e Pix salvos.');
+    }
+
+    public function saveAutomation(SaveOrderSettings $saveOrderSettings): void
+    {
+        $restaurant = auth()->user()->restaurant;
+
+        try {
+            $settings = $saveOrderSettings->handle($restaurant, [
+                'auto_accept' => $this->auto_accept,
+                'auto_print' => $this->auto_print,
+                'print_copies' => $this->print_copies,
+                'print_layout' => $this->print_layout,
+            ]);
+        } catch (ValidationException $exception) {
+            $this->addError('print_copies', collect($exception->errors())->flatten()->first() ?? 'Dados inválidos.');
+
+            return;
+        }
+
+        if ($settings->auto_print && blank($settings->print_station_token)) {
+            $settings->update(['print_station_token' => app(PrintQueue::class)->newToken()]);
+        }
+
+        unset($this->station);
+
+        $this->dispatch('toast', message: 'Pedidos automáticos salvos.');
+    }
+
+    public function renewStationLink(): void
+    {
+        auth()->user()->restaurant->orderSettings()->update(['print_station_token' => app(PrintQueue::class)->newToken()]);
+        unset($this->station);
+
+        $this->dispatch('toast', message: 'Novo link gerado. O antigo parou de funcionar.');
+    }
+
+    /**
+     * @return array{url: ?string, online: bool}
+     */
+    #[Computed]
+    public function station(): array
+    {
+        $settings = auth()->user()->restaurant->fresh()->orderSettings();
+
+        return [
+            'url' => filled($settings->print_station_token) ? route('print-station.show', $settings->print_station_token) : null,
+            'online' => $settings->printStationOnline(),
+        ];
     }
 
     public function saveOperation(SaveOrderSettings $saveOrderSettings, SaveBusinessHours $saveBusinessHours): void
@@ -894,6 +956,68 @@ new #[Layout('layouts::panel')] #[Title('Configurações')] class extends Compon
 
             <div>
                 <x-ui.button type="submit" wire:loading.attr="disabled" wire:target="saveOperation">Salvar funcionamento</x-ui.button>
+            </div>
+        </form>
+    </x-ui.card>
+    <x-ui.card title="Pedidos automáticos">
+        <form wire:submit="saveAutomation" class="flex flex-col gap-4" data-automation-form>
+            <label class="flex items-start gap-3 text-[13.5px] font-semibold text-ink">
+                <input type="checkbox" wire:model="auto_accept" class="mt-0.5 size-4 accent-[var(--accent)]" data-auto-accept>
+                <span>
+                    Aceitar pedidos automaticamente
+                    <span class="block text-[12px] font-normal text-ink/55">O pedido novo já entra em preparo, sem você tocar em Aceitar. Pedido com taxa de entrega "a combinar" continua esperando você, porque precisa do valor.</span>
+                </span>
+            </label>
+
+            <label class="flex items-start gap-3 text-[13.5px] font-semibold text-ink">
+                <input type="checkbox" wire:model.live="auto_print" class="mt-0.5 size-4 accent-[var(--accent)]" data-auto-print>
+                <span>
+                    Imprimir os pedidos aceitos
+                    <span class="block text-[12px] font-normal text-ink/55">Todo pedido aceito, por você ou automático, sai na impressora da loja. Só vale para pedidos aceitos depois de ligar.</span>
+                </span>
+            </label>
+
+            @if ($auto_print)
+                <div class="grid gap-3.5 sm:grid-cols-2">
+                    <x-ui.field label="Via impressa" for="print_layout" hint="Cozinha não mostra preços.">
+                        <x-ui.select id="print_layout" wire:model="print_layout">
+                            <option value="completa">Completa (com valores)</option>
+                            <option value="cozinha">Cozinha (sem preços)</option>
+                        </x-ui.select>
+                    </x-ui.field>
+                    <x-ui.field label="Cópias" for="print_copies" error="print_copies">
+                        <x-ui.select id="print_copies" wire:model="print_copies">
+                            <option value="1">1 via</option>
+                            <option value="2">2 vias</option>
+                            <option value="3">3 vias</option>
+                        </x-ui.select>
+                    </x-ui.field>
+                </div>
+
+                @if ($this->station['url'])
+                    <div class="flex flex-col gap-2 rounded-xl bg-ink/[0.04] p-3.5 text-[13px]" data-station-box>
+                        <div class="flex items-center gap-2 font-bold text-ink">
+                            <span class="inline-block size-2.5 rounded-full {{ $this->station['online'] ? 'bg-emerald-500' : 'bg-ink/30' }}"></span>
+                            {{ $this->station['online'] ? 'Impressora conectada' : 'Nenhum computador conectado ainda' }}
+                        </div>
+                        <ol class="list-decimal space-y-1 pl-5 text-ink/65">
+                            <li>No computador da impressora, abra o link abaixo e deixe a página aberta.</li>
+                            <li>Deixe a impressora térmica como padrão e abra o Chrome com <code class="rounded bg-ink/10 px-1">--kiosk-printing</code> para não aparecer a janela de impressão.</li>
+                            <li>Use a <a href="{{ route('panel.ticket.sample') }}" target="_blank" rel="noopener" class="font-bold text-accent hover:underline">comanda de teste</a> para ajustar o papel (58 ou 80 mm).</li>
+                        </ol>
+                        <input type="text" readonly value="{{ $this->station['url'] }}" onclick="this.select()" class="w-full rounded-lg border border-ink/15 bg-white px-3 py-2 text-[12.5px]" data-station-url>
+                        <div class="flex flex-wrap gap-3 text-[12.5px] font-bold">
+                            <a href="{{ $this->station['url'] }}" target="_blank" rel="noopener" class="text-accent hover:underline">Abrir estação de impressão</a>
+                            <button type="button" wire:click="renewStationLink" wire:confirm="Gerar um novo link? O link antigo para de funcionar." class="text-ink/55 hover:underline">Gerar novo link</button>
+                        </div>
+                    </div>
+                @else
+                    <p class="text-[12.5px] text-ink/55">Salve para gerar o link da estação de impressão.</p>
+                @endif
+            @endif
+
+            <div>
+                <x-ui.button type="submit" wire:loading.attr="disabled" wire:target="saveAutomation">Salvar pedidos automáticos</x-ui.button>
             </div>
         </form>
     </x-ui.card>

@@ -33,10 +33,10 @@ it('does not print the order of another store', function () {
     $this->actingAs(User::factory()->create())->get(route('panel.ticket', $this->order))->assertForbidden();
 });
 
-it('offers a test ticket and keeps the printer options out of the database', function () {
+it('offers a test ticket and keeps the paper width and font out of the database', function () {
     $this->actingAs($this->dono)->get(route('panel.ticket.sample'))->assertOk()->assertSee('COMANDA DE TESTE')->assertSee('data-ticket-setting="width"', false);
 
     foreach (['restaurants', 'restaurant_order_settings', 'users'] as $table) {
-        expect(collect(Schema::getColumnListing($table))->filter(fn ($column) => str_contains($column, 'ticket') || str_contains($column, 'print')))->toBeEmpty();
+        expect(collect(Schema::getColumnListing($table))->filter(fn ($column) => str_contains($column, 'ticket') || str_contains($column, 'paper') || str_contains($column, 'width') || str_contains($column, 'font')))->toBeEmpty();
     }
 });

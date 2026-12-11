@@ -10,6 +10,7 @@ use App\Actions\Orders\RefuseOrder;
 use App\Actions\Orders\UpdateOrderPayment;
 use App\Actions\Settings\SaveOrderSettings;
 use App\Models\Order;
+use App\Services\Printing\PrintQueue;
 use App\Support\BusinessHours;
 use App\Support\Money;
 use App\Support\StorePeriod;
@@ -179,6 +180,37 @@ new #[Layout('layouts::panel')] #[Title('Pedidos')] class extends Component
         unset($this->storeOpen, $this->state);
 
         $this->dispatch('toast', message: $this->storeOpen ? 'Loja aberta para pedidos.' : 'Loja fechada para pedidos.');
+    }
+
+    /** Auto-print is on but no computer is checking the queue: the one silent failure worth a warning. */
+    #[Computed]
+    public function stationWarning(): ?string
+    {
+        $settings = $this->restaurant->fresh()->orderSettings();
+
+        if (! $settings->auto_print || $settings->printStationOnline()) {
+            return null;
+        }
+
+        return blank($settings->print_station_token)
+            ? 'A impressão automática está ligada, mas ainda não há computador configurado. Veja Configurações → Pedidos automáticos.'
+            : 'A impressão automática está ligada, mas nenhum computador está com a estação de impressão aberta. Os pedidos aceitos esperam na fila.';
+    }
+
+    public function reprint(int $orderId, PrintQueue $queue): void
+    {
+        $order = $this->find($orderId);
+
+        if (! $this->restaurant->orderSettings()->auto_print) {
+            $this->dispatch('toast', message: 'Ligue a impressão automática em Configurações para reimprimir por aqui. A comanda também abre pelo link "Comanda".', type: 'error');
+
+            return;
+        }
+
+        $queue->requeue($order);
+        unset($this->orders, $this->columns);
+
+        $this->dispatch('toast', message: "Pedido {$order->code} voltou para a fila de impressão.");
     }
 
     public function accept(int $orderId, AcceptOrder $acceptOrder): void
@@ -449,6 +481,10 @@ new #[Layout('layouts::panel')] #[Title('Pedidos')] class extends Component
             </button>
         </div>
     </x-ui.page-header>
+
+    @if ($this->stationWarning)
+        <p class="rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-[13px] font-semibold text-amber-900" data-station-warning>🖨 {{ $this->stationWarning }}</p>
+    @endif
 
     <div class="flex flex-wrap items-center justify-between gap-3">
         <div class="flex gap-1.5" role="tablist" aria-label="Período">

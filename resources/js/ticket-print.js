@@ -54,10 +54,15 @@ if (root) {
         });
     }
 
+    // Inside the print station's frame: apply the settings and tell the station the ticket is ready.
+    if (root.hasAttribute('data-ticket-station')) {
+        window.parent.postMessage({ type: 'ticket-ready' }, window.location.origin);
+    }
+
     document.querySelector('[data-ticket-print]')?.addEventListener('click', () => window.print());
     apply();
 
-    if (settings.auto && root.dataset.ticket === 'order') {
+    if (settings.auto && root.dataset.ticket === 'order' && !root.hasAttribute('data-ticket-station')) {
         setTimeout(() => window.print(), 300);
     }
 }

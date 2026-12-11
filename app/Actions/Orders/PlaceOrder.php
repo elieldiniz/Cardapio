@@ -75,7 +75,10 @@ class PlaceOrder
 
         $changeFor = $this->changeFor($data, $priced);
 
-        return $this->persist($restaurant, $data, $priced, $changeFor, $offHours);
+        $order = $this->persist($restaurant, $data, $priced, $changeFor, $offHours);
+
+        // After the order is safely written: the dono's "aceitar automaticamente" runs the same accept as the button.
+        return app(AutoAcceptOrder::class)->handle($order->setRelation('restaurant', $restaurant));
     }
 
     /**

@@ -38,6 +38,10 @@ class SaveOrderSettings
             'hours_enabled' => ['nullable', 'boolean'],
             'accepts_when_closed' => ['nullable', 'boolean'],
             'accepts_other_neighborhood' => ['nullable', 'boolean'],
+            'auto_accept' => ['nullable', 'boolean'],
+            'auto_print' => ['nullable', 'boolean'],
+            'print_copies' => ['nullable', 'integer', 'between:1,3'],
+            'print_layout' => ['nullable', 'string', 'in:completa,cozinha'],
             'timezone' => ['nullable', 'string', 'in:'.implode(',', timezone_identifiers_list())],
             'delivery_mode' => ['nullable', 'string', 'in:'.implode(',', self::DELIVERY_MODES)],
             'free_delivery_over' => ['nullable', 'string'],
@@ -68,10 +72,21 @@ class SaveOrderSettings
             }
         }
 
-        foreach (['accepts_orders', 'hours_enabled', 'accepts_when_closed', 'accepts_other_neighborhood'] as $field) {
+        foreach (['accepts_orders', 'hours_enabled', 'accepts_when_closed', 'accepts_other_neighborhood', 'auto_accept', 'auto_print'] as $field) {
             if (array_key_exists($field, $validated) && $validated[$field] !== null) {
                 $attributes[$field] = (bool) $validated[$field];
             }
+        }
+
+        foreach (['print_copies' => 1, 'print_layout' => 'completa'] as $field => $default) {
+            if (array_key_exists($field, $validated)) {
+                $attributes[$field] = filled($validated[$field]) ? $validated[$field] : $default;
+            }
+        }
+
+        // Printing starts from the moment it is switched on: the orders accepted before never come out of the printer.
+        if (($attributes['auto_print'] ?? false) === true && ! $restaurant->orderSettings()->auto_print) {
+            $attributes['auto_print_since'] = now();
         }
 
         if (array_key_exists('whatsapp_number', $validated)) {

@@ -21,7 +21,7 @@ use Illuminate\Support\Carbon;
     'address_street', 'address_number', 'address_complement', 'neighborhood', 'address_reference', 'notes',
     'subtotal', 'delivery_fee', 'delivery_fee_pending', 'distance_km', 'discount', 'total', 'promo_code_id', 'promo_released_at', 'loyalty_card_id', 'loyalty_reverted_at',
     'payment_method_id', 'change_for', 'placed_off_hours', 'courier_id', 'delivered_at', 'courier_settled_at', 'cash_session_id',
-    'whatsapp_opened_at', 'customer_confirmed_at', 'accepted_at', 'dispatched_at', 'finished_at',
+    'whatsapp_opened_at', 'customer_confirmed_at', 'accepted_at', 'dispatched_at', 'finished_at', 'printed_at', 'print_count', 'print_claimed_at',
     'cancelled_at', 'cancel_reason', 'personal_data_purged_at', 'original_total', 'adjusted_at',
 ])]
 class Order extends Model
@@ -46,6 +46,8 @@ class Order extends Model
             'accepted_at' => 'datetime',
             'dispatched_at' => 'datetime',
             'finished_at' => 'datetime',
+            'printed_at' => 'datetime',
+            'print_claimed_at' => 'datetime',
             'cancelled_at' => 'datetime',
             'personal_data_purged_at' => 'datetime',
             'original_total' => 'decimal:2',

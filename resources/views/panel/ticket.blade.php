@@ -6,6 +6,8 @@
     $placed = $order->created_at?->copy()->setTimezone($timezone);
     $delivery = $order->isDelivery();
     $method = $order->paymentMethod?->name;
+    $station = $station ?? false;
+    $kitchen = ($layout ?? 'completa') === 'cozinha';
     $line = fn (string $left, string $right) => '<div class="row"><span>'.e($left).'</span><b>'.e($right).'</b></div>';
 @endphp
 <!DOCTYPE html>
@@ -30,6 +32,7 @@
     </style>
 </head>
 <body>
+@unless ($station)
 <div class="toolbar">
     <button type="button" data-ticket-print>Imprimir</button>
     <label>Largura <select data-ticket-setting="width"><option value="58">58 mm</option><option value="80">80 mm</option></select></label>
@@ -37,8 +40,9 @@
     <label><input type="checkbox" data-ticket-setting="auto"> Imprimir ao abrir</label>
     <span>Essas escolhas ficam salvas só neste aparelho.</span>
 </div>
+@endunless
 
-<main class="ticket" data-ticket="{{ $sample ? 'sample' : 'order' }}">
+<main class="ticket" data-ticket="{{ $sample ? 'sample' : 'order' }}" @if ($station) data-ticket-station @endif>
     <h1>{{ $restaurant->name }}</h1>
     <p class="center">{{ $sample ? 'COMANDA DE TESTE' : 'Pedido' }} <span class="big">{{ $order->code }}</span></p>
     <p class="center">{{ $placed?->format('d/m/Y H:i') }} · {{ $delivery ? 'ENTREGA' : ($order->fulfillment === 'balcao' ? 'BALCÃO' : 'RETIRADA') }}</p>
@@ -51,7 +55,7 @@
     <hr>
     @foreach ($order->items as $item)
         <div class="item" data-ticket-item>
-            <div class="row"><span><b>{{ $item->quantityLabel() }}{{ $item->sale_type === 'kg' ? '' : 'x' }}</b> {{ $item->name }}</span><span>{{ Money::brl($item->total) }}</span></div>
+            <div class="row"><span><b>{{ $item->quantityLabel() }}{{ $item->sale_type === 'kg' ? '' : 'x' }}</b> {{ $item->name }}</span>@unless ($kitchen)<span>{{ Money::brl($item->total) }}</span>@endunless</div>
             @foreach (SelectionDescriber::lines($item->selections) as $selection)
                 <div class="sub">{{ $selection }}</div>
             @endforeach
@@ -62,10 +66,12 @@
         <hr><p data-ticket-notes>OBS DO PEDIDO: {{ $order->notes }}</p>
     @endif
     <hr>
-    {!! $line('Subtotal', Money::brl($order->subtotal)) !!}
-    @if ($delivery) {!! $line('Entrega', $order->delivery_fee_pending ? 'a combinar' : Money::brl($order->delivery_fee)) !!} @endif
-    @if ((float) $order->discount > 0) {!! $line('Desconto', '-'.Money::brl($order->discount)) !!} @endif
-    <div class="row big"><span>TOTAL</span><span>{{ Money::brl($order->total) }}</span></div>
+    @unless ($kitchen)
+        {!! $line('Subtotal', Money::brl($order->subtotal)) !!}
+        @if ($delivery) {!! $line('Entrega', $order->delivery_fee_pending ? 'a combinar' : Money::brl($order->delivery_fee)) !!} @endif
+        @if ((float) $order->discount > 0) {!! $line('Desconto', '-'.Money::brl($order->discount)) !!} @endif
+        <div class="row big"><span>TOTAL</span><span>{{ Money::brl($order->total) }}</span></div>
+    @endunless
     @if ($method)
         <p>Pagamento: {{ $method }}@if ($order->change_for) · troco p/ {{ Money::brl($order->change_for) }}@endif</p>
     @endif
