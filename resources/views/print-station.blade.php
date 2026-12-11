@@ -56,7 +56,7 @@
         <ol>
             <li>Ligue a impressora térmica e deixe-a como <b>impressora padrão</b> do computador.</li>
             <li>Escolha abaixo o tamanho do papel.</li>
-            <li>Clique em <b>Imprimir comanda de teste</b>. Se sair no papel, está pronto.</li>
+            <li>Clique em <b>Imprimir comanda de teste</b>. Ela é enviada para impressão. Se a impressora recebeu, está pronto.</li>
         </ol>
         <p class="muted" style="margin-top:10px">Se aparecer a janela de impressão do navegador a cada pedido, a impressão sem janela ainda não está liberada neste computador.</p>
     </div>

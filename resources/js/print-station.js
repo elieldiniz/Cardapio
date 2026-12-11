@@ -113,7 +113,7 @@ if (root) {
 
         try {
             await printFrame(sampleUrl);
-            result.textContent = 'Comanda de teste enviada. Confira se saiu no papel.';
+            result.textContent = 'Comanda de teste enviada para impressão.';
             try {
                 localStorage.setItem(SETUP_KEY, '1');
             } catch {
@@ -138,7 +138,7 @@ if (root) {
             $('[data-station-last]').textContent = data.last ? `${data.last.code} · ${data.last.at}` : '—';
 
             if (data.enabled) {
-                badge('ok', 'Impressão funcionando', 'Os pedidos aceitos saem sozinhos na impressora.');
+                badge('ok', 'Impressão funcionando', 'Os pedidos aceitos são enviados para impressão automaticamente.');
             } else {
                 badge('paused', 'Impressão desligada', 'Ligue “Imprimir os pedidos aceitos” em Configurações do painel.');
             }

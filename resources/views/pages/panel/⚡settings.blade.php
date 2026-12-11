@@ -973,7 +973,7 @@ new #[Layout('layouts::panel')] #[Title('Configurações')] class extends Compon
                 <input type="checkbox" wire:model.live="auto_print" class="mt-0.5 size-4 accent-[var(--accent)]" data-auto-print>
                 <span>
                     Imprimir os pedidos aceitos
-                    <span class="block text-[12px] font-normal text-ink/55">Todo pedido aceito, por você ou automático, sai na impressora da loja. Só vale para pedidos aceitos depois de ligar.</span>
+                    <span class="block text-[12px] font-normal text-ink/55">Todo pedido aceito, por você ou automático, é enviado para impressão na loja. Só vale para pedidos aceitos depois de ligar.</span>
                 </span>
             </label>
 
