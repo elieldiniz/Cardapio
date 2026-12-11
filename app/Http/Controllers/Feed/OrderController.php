@@ -44,7 +44,7 @@ class OrderController extends Controller
             'code' => $order->code,
             'tracking_token' => $order->tracking_token,
             'tracking_url' => $trackingUrl,
-            'status' => 'novo',
+            'status' => $order->status->slug,
             'total' => $order->total,
             'delivery_fee' => $order->delivery_fee,
             'delivery_fee_pending' => $order->delivery_fee_pending,
