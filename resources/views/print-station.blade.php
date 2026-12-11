@@ -47,8 +47,8 @@
     </div>
 
     <div class="box stats">
-        <div class="stat"><b data-station-count>0</b><span>pedidos impressos hoje</span></div>
-        <div class="stat"><b data-station-last>—</b><span>último pedido impresso</span></div>
+        <div class="stat"><b data-station-count>0</b><span>pedidos enviados hoje</span></div>
+        <div class="stat"><b data-station-last>—</b><span>último pedido enviado</span></div>
     </div>
 
     <div class="box" data-station-setup>
@@ -77,8 +77,8 @@
 
     <div class="box">
         <details open>
-            <summary>Últimas impressões</summary>
-            <ul data-station-log style="margin-top:10px"><li class="muted" data-station-empty>Nenhuma impressão ainda.</li></ul>
+            <summary>Últimos envios</summary>
+            <ul data-station-log style="margin-top:10px"><li class="muted" data-station-empty>Nenhum envio ainda.</li></ul>
         </details>
     </div>
 

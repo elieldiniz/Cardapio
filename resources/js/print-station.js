@@ -91,7 +91,7 @@ if (root) {
                 await new Promise((done) => setTimeout(done, 1500));
             }
             await post(`/pedidos/${order.id}/impresso`);
-            addLog(`Pedido ${order.code} impresso`);
+            addLog(`Pedido ${order.code} enviado à impressora`);
         } catch {
             await post(`/pedidos/${order.id}/falhou`).catch(() => {});
             addLog(`Pedido ${order.code}: não consegui imprimir, vou tentar de novo`);
