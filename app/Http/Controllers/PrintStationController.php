@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Panel\TicketController;
 use App\Models\Order;
 use App\Models\Restaurant;
 use App\Models\RestaurantOrderSetting;
@@ -41,7 +42,24 @@ class PrintStationController extends Controller
             'ticket_url' => route('print-station.ticket', [$token, $order]),
         ]);
 
-        return response()->json(['enabled' => (bool) $settings->auto_print, 'orders' => $orders]);
+        $timezone = $settings->timezone ?: RestaurantOrderSetting::DEFAULT_TIMEZONE;
+        $printed = Order::query()->where('restaurant_id', $restaurant->id)->whereNotNull('printed_at');
+        $last = (clone $printed)->latest('printed_at')->first();
+
+        return response()->json([
+            'enabled' => (bool) $settings->auto_print,
+            'orders' => $orders,
+            'printed_today' => (clone $printed)->where('printed_at', '>=', now($timezone)->startOfDay()->utc())->count(),
+            'last' => $last ? ['code' => $last->code, 'at' => $last->printed_at->copy()->setTimezone($timezone)->format('H:i')] : null,
+        ]);
+    }
+
+    /** A test ticket for the "Imprimir comanda de teste" button of the station. */
+    public function sample(string $token): View
+    {
+        $settings = $this->settings($token);
+
+        return view('panel.ticket', ['order' => TicketController::sampleOrder($settings->restaurant), 'restaurant' => $settings->restaurant, 'sample' => true, 'station' => true, 'layout' => $settings->print_layout]);
     }
 
     public function ticket(string $token, Order $order): View

@@ -208,3 +208,17 @@ it('warns on the order manager when auto print is on but no station is connected
 
     expect($order->fresh()->printed_at)->toBeNull();
 });
+
+it('reports today\'s prints to the station panel and serves a test ticket', function () {
+    $token = stationToken();
+    $order = acceptedOrder(['code' => 'D-IMPR1']);
+    $this->postJson(route('print-station.printed', [$token, $order]))->assertOk();
+
+    $this->getJson(route('print-station.pending', $token))
+        ->assertJsonPath('printed_today', 1)->assertJsonPath('last.code', 'D-IMPR1');
+
+    $this->get(route('print-station.sample', $token))->assertOk()
+        ->assertSee('COMANDA DE TESTE')->assertDontSee('data-ticket-print', false);
+
+    $this->get(route('print-station.sample', 'curto'))->assertNotFound();
+});

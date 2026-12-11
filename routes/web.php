@@ -107,6 +107,7 @@ Route::post('/entregador/{token}/{order}/entregue', [CourierLinkController::clas
 Route::prefix('estacao/{token}')->name('print-station.')->middleware('throttle:120,1')->group(function () {
     Route::get('/', [PrintStationController::class, 'show'])->name('show');
     Route::get('/pedidos', [PrintStationController::class, 'pending'])->name('pending');
+    Route::get('/comanda-teste', [PrintStationController::class, 'sample'])->name('sample');
     Route::get('/pedidos/{order}/comanda', [PrintStationController::class, 'ticket'])->name('ticket');
     Route::post('/pedidos/{order}/impresso', [PrintStationController::class, 'printed'])->name('printed');
     Route::post('/pedidos/{order}/falhou', [PrintStationController::class, 'failed'])->name('failed');

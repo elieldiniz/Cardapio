@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Panel;
 use App\Http\Controllers\Controller;
 use App\Models\Order;
 use App\Models\OrderItem;
+use App\Models\Restaurant;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Gate;
 
@@ -24,8 +25,11 @@ class TicketController extends Controller
     /** A sample ticket to test the printer settings without a real order. */
     public function sample(): View
     {
-        $restaurant = auth()->user()->restaurant;
+        return $this->render(self::sampleOrder(auth()->user()->restaurant), true);
+    }
 
+    public static function sampleOrder(Restaurant $restaurant): Order
+    {
         $order = new Order([
             'code' => 'TESTE', 'fulfillment' => 'entrega', 'customer_name' => 'Maria Silva', 'customer_phone' => '5569999990000',
             'address_street' => 'Rua das Flores', 'address_number' => '120', 'neighborhood' => 'Centro', 'address_reference' => 'Portão azul',
@@ -37,7 +41,7 @@ class TicketController extends Controller
             new OrderItem(['name' => 'X-Bacon', 'quantity' => '2', 'sale_type' => 'unit', 'unit_price' => '29.00', 'total' => '58.00', 'notes' => 'Sem cebola', 'selections' => ['complements' => [['group' => 'Adicionais', 'name' => 'Queijo extra', 'price' => '3.00', 'quantity' => 1]]]]),
         ]));
 
-        return $this->render($order, true);
+        return $order;
     }
 
     private function render(Order $order, bool $sample): View
