@@ -90,9 +90,9 @@
         <a href="{{ route('panel.ticket', $order) }}" target="_blank" rel="noopener" class="text-ink/60 hover:underline" data-ticket>🖨 Comanda</a>
         @if ($this->restaurant->orderSettings()->auto_print && $order->accepted_at)
             @if ($order->printed_at)
-                <button type="button" wire:click="reprint({{ $order->id }})" class="text-emerald-700 hover:underline" data-badge="printed" title="Imprimir de novo">✓ Impresso{{ $order->print_count > 1 ? ' ('.$order->print_count.'x)' : '' }} · reimprimir</button>
+                <button type="button" wire:click="reprint({{ $order->id }})" class="text-emerald-700 hover:underline" data-badge="printed" title="Enviar para a impressora de novo">✓ Enviado à impressora{{ $order->printed_at ? ' · '.$order->printed_at->copy()->setTimezone($timezone)->format('H:i') : '' }} · reenviar</button>
             @else
-                <span class="text-amber-700" data-badge="print-waiting">⏳ Aguardando impressão</span>
+                <span class="text-amber-700" data-badge="print-waiting">Não enviado à impressora</span>
             @endif
         @endif
         @if ($whatsapp)
